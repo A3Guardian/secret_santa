@@ -1,0 +1,71 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: secret_santa_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: secret_santa
+      MYSQL_USER: secret_santa
+      MYSQL_PASSWORD: secret_santa
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: secret_santa_app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/var/www/html
+    environment:
+      APP_NAME: "Secret Santa"
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8000
+      APP_LOCALE: ro
+      APP_FALLBACK_LOCALE: ro
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: secret_santa
+      DB_USERNAME: secret_santa
+      DB_PASSWORD: secret_santa
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  vite:
+    image: node:22-bookworm
+    container_name: secret_santa_vite
+    working_dir: /var/www/html
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/var/www/html
+      - ./docker/entrypoint-vite.sh:/entrypoint-vite.sh:ro
+    environment:
+      APP_URL: http://localhost:8000
+      DOCKER: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    command: ["sh", "/entrypoint-vite.sh"]
+    depends_on:
+      - app
+
+volumes:
+  mysql_data:
