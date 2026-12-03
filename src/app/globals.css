@@ -1174,18 +1174,63 @@ code {
 
 .admin-add-row input {
   flex: 1;
+  min-width: 0;
 }
 
-.admin-table th {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  font-weight: 650;
+.admin-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: none;
+}
+
+.admin-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.admin-people-empty {
+  padding: 0.85rem 0.2rem;
+}
+
+.admin-person {
+  padding: 0.85rem 0.9rem;
+  border: 1px solid #efe6da;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.admin-person-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.admin-person-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.admin-person-info code {
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .admin-name-cell {
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.admin-person-actions {
+  margin-top: 0.75rem;
 }
 
 .admin-status {
@@ -1225,15 +1270,114 @@ code {
 }
 
 @media (max-width: 900px) {
+  .app-shell:has(.admin-workspace) {
+    padding: 1rem 0.75rem 2rem;
+  }
+
   .admin-workspace {
     grid-template-columns: 1fr;
+    gap: 0.85rem;
+    margin-top: 0.35rem;
   }
 
   .admin-sidebar {
     position: static;
+    padding: 0.9rem;
+  }
+
+  .admin-list-nav {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.45rem;
+    padding-bottom: 0.15rem;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  .admin-list-nav > li {
+    flex: 0 0 auto;
+  }
+
+  .admin-list-item {
+    width: auto;
+    min-width: max-content;
+    padding: 0.55rem 0.75rem;
+  }
+
+  .admin-list-name {
+    max-width: 10rem;
+  }
+
+  .admin-main {
+    padding: 1rem 0.9rem 1.15rem;
+  }
+
+  .admin-title-row {
+    gap: 0.75rem;
+  }
+
+  .admin-title-row h1 {
+    font-size: 1.45rem;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-title-actions,
+  .admin-list-actions,
+  .admin-person-actions {
+    width: 100%;
+  }
+
+  .admin-title-actions {
+    flex-direction: column;
+  }
+
+  .admin-title-actions button,
+  .admin-list-actions button,
+  .admin-person-actions button,
+  .admin-add-row button,
+  .admin-rename-actions button,
+  .admin-form-stack > button {
+    width: 100%;
+    flex: 1 1 auto;
+  }
+
+  .admin-person-actions button {
+    flex: 1 1 calc(50% - 0.2rem);
+    width: auto;
+    min-height: 2.5rem;
+    padding: 0.55rem 0.65rem;
   }
 
   .admin-panels {
     grid-template-columns: 1fr;
+    gap: 0.85rem;
+  }
+
+  .admin-card {
+    padding: 1rem 0.9rem 1.1rem;
+  }
+
+  .admin-add-row {
+    flex-direction: column;
+  }
+
+  .admin-restriction-list li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-restriction-list .danger {
+    align-self: stretch;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand {
+    font-size: 1.65rem;
+  }
+
+  .admin-list-actions button {
+    flex-basis: 100%;
   }
 }

@@ -422,101 +422,85 @@ export default function AdminClient({
                   </button>
                 </form>
 
-                <div className="table-wrap">
-                  <table className="admin-table">
-                    <thead>
-                      <tr>
-                        <th>Nume</th>
-                        <th>Cheie</th>
-                        <th>Status</th>
-                        <th></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {participants.map((p) => (
-                        <tr key={p.id}>
-                          <td className="admin-name-cell">{p.name}</td>
-                          <td>
-                            <code>{p.privateKey}</code>
-                          </td>
-                          <td>
-                            {p.hasDrawn ? (
-                              revealedId === p.id ? (
-                                <span className="admin-status is-peek">
-                                  → {p.assignedTo}
-                                </span>
-                              ) : (
-                                <span className="admin-status is-done">Extras</span>
-                              )
-                            ) : (
-                              <span className="admin-status">Neextras</span>
-                            )}
-                          </td>
-                          <td className="actions">
+                <ul className="admin-people">
+                  {participants.map((p) => (
+                    <li key={p.id} className="admin-person">
+                      <div className="admin-person-main">
+                        <div className="admin-person-info">
+                          <strong className="admin-name-cell">{p.name}</strong>
+                          <code>{p.privateKey}</code>
+                        </div>
+                        {p.hasDrawn ? (
+                          revealedId === p.id ? (
+                            <span className="admin-status is-peek">→ {p.assignedTo}</span>
+                          ) : (
+                            <span className="admin-status is-done">Extras</span>
+                          )
+                        ) : (
+                          <span className="admin-status">Neextras</span>
+                        )}
+                      </div>
+                      <div className="actions admin-person-actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() =>
+                            startTransition(async () => {
+                              await regenerateKey(p.id);
+                              setMessage('Cheie regenerată.');
+                              await refresh(activeList.id);
+                            })
+                          }
+                        >
+                          Cheie
+                        </button>
+                        {p.hasDrawn && (
+                          <>
                             <button
                               type="button"
                               className="secondary"
-                              onClick={() =>
-                                startTransition(async () => {
-                                  await regenerateKey(p.id);
-                                  setMessage('Cheie regenerată.');
-                                  await refresh(activeList.id);
-                                })
-                              }
+                              onClick={() => peekAssignment(p.id)}
                             >
-                              Cheie
+                              Vezi
                             </button>
-                            {p.hasDrawn && (
-                              <>
-                                <button
-                                  type="button"
-                                  className="secondary"
-                                  onClick={() => peekAssignment(p.id)}
-                                >
-                                  Vezi
-                                </button>
-                                <button
-                                  type="button"
-                                  className="secondary"
-                                  onClick={() => {
-                                    if (!confirm('Resetezi extracția acestui participant?')) return;
-                                    startTransition(async () => {
-                                      await resetDraw(p.id);
-                                      setMessage('Extracție resetată.');
-                                      await refresh(activeList.id);
-                                    });
-                                  }}
-                                >
-                                  Reset
-                                </button>
-                              </>
-                            )}
                             <button
                               type="button"
-                              className="danger"
+                              className="secondary"
                               onClick={() => {
-                                if (!confirm('Ștergi acest participant?')) return;
+                                if (!confirm('Resetezi extracția acestui participant?')) return;
                                 startTransition(async () => {
-                                  await deleteParticipant(p.id);
+                                  await resetDraw(p.id);
+                                  setMessage('Extracție resetată.');
                                   await refresh(activeList.id);
                                 });
                               }}
                             >
-                              Șterge
+                              Reset
                             </button>
-                          </td>
-                        </tr>
-                      ))}
-                      {participants.length === 0 && (
-                        <tr>
-                          <td colSpan={4} className="muted">
-                            Adaugă primul participant în această listă.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          className="danger"
+                          onClick={() => {
+                            if (!confirm('Ștergi acest participant?')) return;
+                            startTransition(async () => {
+                              await deleteParticipant(p.id);
+                              await refresh(activeList.id);
+                            });
+                          }}
+                        >
+                          Șterge
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                  {participants.length === 0 && (
+                    <li className="muted admin-people-empty">
+                      Adaugă primul participant în această listă.
+                    </li>
+                  )}
+                </ul>
 
                 <div className="admin-list-actions">
                   <button
@@ -574,7 +558,7 @@ export default function AdminClient({
                 </p>
 
                 <form
-                  className="stack"
+                  className="admin-form-stack"
                   onSubmit={(e) => {
                     e.preventDefault();
                     setError('');
