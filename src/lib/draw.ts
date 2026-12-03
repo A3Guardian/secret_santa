@@ -1,16 +1,25 @@
 import { prisma } from './prisma';
 
 export async function eligibleReceiverIds(giverId: string): Promise<string[]> {
+  const giver = await prisma.participant.findUnique({
+    where: { id: giverId },
+    select: { id: true, listId: true },
+  });
+  if (!giver) {
+    return [];
+  }
+
   const [restricted, taken, all] = await Promise.all([
     prisma.restriction.findMany({
-      where: { giverId },
+      where: { giverId, listId: giver.listId },
       select: { receiverId: true },
     }),
     prisma.participant.findMany({
-      where: { assignedToId: { not: null } },
+      where: { listId: giver.listId, assignedToId: { not: null } },
       select: { assignedToId: true },
     }),
     prisma.participant.findMany({
+      where: { listId: giver.listId },
       select: { id: true },
     }),
   ]);
@@ -35,15 +44,16 @@ export async function drawForParticipant(giverId: string) {
     }
 
     const restricted = await tx.restriction.findMany({
-      where: { giverId },
+      where: { giverId, listId: giver.listId },
       select: { receiverId: true },
     });
     const taken = await tx.participant.findMany({
-      where: { assignedToId: { not: null } },
+      where: { listId: giver.listId, assignedToId: { not: null } },
       select: { assignedToId: true },
     });
     const candidates = await tx.participant.findMany({
       where: {
+        listId: giver.listId,
         id: {
           notIn: [
             giverId,

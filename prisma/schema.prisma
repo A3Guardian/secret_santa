@@ -16,8 +16,19 @@ model User {
   updatedAt    DateTime @updatedAt
 }
 
+model SantaList {
+  id           String        @id @default(cuid())
+  name         String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  participants Participant[]
+  restrictions Restriction[]
+}
+
 model Participant {
   id           String    @id @default(cuid())
+  listId       String
+  list         SantaList @relation(fields: [listId], references: [id], onDelete: Cascade)
   name         String
   privateKey   String    @unique
   assignedToId String?
@@ -29,10 +40,14 @@ model Participant {
 
   restrictionsAsGiver    Restriction[] @relation("Giver")
   restrictionsAsReceiver Restriction[] @relation("Receiver")
+
+  @@index([listId])
 }
 
 model Restriction {
   id         String      @id @default(cuid())
+  listId     String
+  list       SantaList   @relation(fields: [listId], references: [id], onDelete: Cascade)
   giverId    String
   receiverId String
   giver      Participant @relation("Giver", fields: [giverId], references: [id], onDelete: Cascade)
@@ -40,4 +55,5 @@ model Restriction {
   createdAt  DateTime    @default(now())
 
   @@unique([giverId, receiverId])
+  @@index([listId])
 }

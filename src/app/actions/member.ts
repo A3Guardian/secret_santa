@@ -6,7 +6,10 @@ import { prisma } from '@/lib/prisma';
 async function memberPayload(privateKey: string) {
   const participant = await prisma.participant.findUnique({
     where: { privateKey: privateKey.toUpperCase().trim() },
-    include: { assignedTo: { select: { name: true } } },
+    include: {
+      assignedTo: { select: { name: true } },
+      list: { select: { id: true, name: true } },
+    },
   });
 
   if (!participant) {
@@ -15,10 +18,12 @@ async function memberPayload(privateKey: string) {
 
   const [participants, restrictions] = await Promise.all([
     prisma.participant.findMany({
+      where: { listId: participant.listId },
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
     }),
     prisma.restriction.findMany({
+      where: { listId: participant.listId },
       include: {
         giver: { select: { name: true } },
         receiver: { select: { name: true } },
@@ -34,10 +39,15 @@ async function memberPayload(privateKey: string) {
       hasDrawn: Boolean(participant.assignedToId),
       assignedTo: participant.assignedTo?.name ?? null,
     },
+    list: {
+      id: participant.list.id,
+      name: participant.list.name,
+    },
     participants,
     restrictions: restrictions.map((r) => ({
       id: r.id,
-      label: `${r.giver.name} nu poate oferi cadou lui ${r.receiver.name}`,
+      giver: r.giver.name,
+      receiver: r.receiver.name,
     })),
   };
 }

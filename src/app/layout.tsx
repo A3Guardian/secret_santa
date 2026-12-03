@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Fraunces, Source_Sans_3 } from 'next/font/google';
 import Link from 'next/link';
+import WinterAtmosphere from '@/components/WinterAtmosphere';
 import './globals.css';
 
 const display = Fraunces({
@@ -22,15 +23,12 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="ro" className={`${display.variable} ${sans.variable} h-full`}>
       <body className="min-h-full">
+        <WinterAtmosphere />
         <div className="app-shell">
           <header className="app-header">
             <Link href="/" className="brand">
               Secret Santa
             </Link>
-            <nav>
-              <Link href="/">Participanți</Link>
-              <Link href="/admin">Admin</Link>
-            </nav>
           </header>
           <main className="app-main">{children}</main>
         </div>
