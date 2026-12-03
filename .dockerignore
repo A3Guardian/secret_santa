@@ -12,4 +12,8 @@ storage/framework/sessions/*
 storage/framework/views/*
 .phpunit.result.cache
 *.md
+.env
+.env.*
+!.env.example
 .env.backup
+database/database.sqlite
