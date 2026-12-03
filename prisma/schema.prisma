@@ -19,6 +19,8 @@ model User {
 model SantaList {
   id           String        @id @default(cuid())
   name         String
+  eventDate    DateTime?     @db.Date
+  budgetLei    Int?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   participants Participant[]

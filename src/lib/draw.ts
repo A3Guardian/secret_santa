@@ -1,4 +1,40 @@
+import type { PrismaClient } from '@prisma/client';
+import {
+  analyzeDrawFeasibility,
+  buildAdjacency,
+  canCompleteAssignments,
+  safeReceiverIdsForGiver,
+} from './matching';
 import { prisma } from './prisma';
+
+type DbClient = Pick<PrismaClient, 'participant' | 'restriction'>;
+
+async function loadListMatchingState(listId: string, db: DbClient = prisma) {
+  const [people, restrictions, drawn] = await Promise.all([
+    db.participant.findMany({
+      where: { listId },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    }),
+    db.restriction.findMany({
+      where: { listId },
+      select: { giverId: true, receiverId: true },
+    }),
+    db.participant.findMany({
+      where: { listId, assignedToId: { not: null } },
+      select: { id: true, assignedToId: true },
+    }),
+  ]);
+
+  const assignments = new Map<string, string>();
+  for (const person of drawn) {
+    if (person.assignedToId) {
+      assignments.set(person.id, person.assignedToId);
+    }
+  }
+
+  return { people, restrictions, assignments };
+}
 
 export async function eligibleReceiverIds(giverId: string): Promise<string[]> {
   const giver = await prisma.participant.findUnique({
@@ -9,28 +45,13 @@ export async function eligibleReceiverIds(giverId: string): Promise<string[]> {
     return [];
   }
 
-  const [restricted, taken, all] = await Promise.all([
-    prisma.restriction.findMany({
-      where: { giverId, listId: giver.listId },
-      select: { receiverId: true },
-    }),
-    prisma.participant.findMany({
-      where: { listId: giver.listId, assignedToId: { not: null } },
-      select: { assignedToId: true },
-    }),
-    prisma.participant.findMany({
-      where: { listId: giver.listId },
-      select: { id: true },
-    }),
-  ]);
+  const { people, restrictions, assignments } = await loadListMatchingState(giver.listId);
+  return safeReceiverIdsForGiver(giver.id, people, restrictions, assignments);
+}
 
-  const blocked = new Set<string>([
-    giverId,
-    ...restricted.map((r) => r.receiverId),
-    ...taken.map((t) => t.assignedToId!).filter(Boolean),
-  ]);
-
-  return all.map((p) => p.id).filter((id) => !blocked.has(id));
+export async function validateListFeasibility(listId: string) {
+  const { people, restrictions, assignments } = await loadListMatchingState(listId);
+  return analyzeDrawFeasibility(people, restrictions, assignments);
 }
 
 export async function drawForParticipant(giverId: string) {
@@ -43,34 +64,33 @@ export async function drawForParticipant(giverId: string) {
       throw new Error('Ai extras deja pe cineva. Extracția nu poate fi refăcută.');
     }
 
-    const restricted = await tx.restriction.findMany({
-      where: { giverId, listId: giver.listId },
-      select: { receiverId: true },
-    });
-    const taken = await tx.participant.findMany({
-      where: { listId: giver.listId, assignedToId: { not: null } },
-      select: { assignedToId: true },
-    });
-    const candidates = await tx.participant.findMany({
-      where: {
-        listId: giver.listId,
-        id: {
-          notIn: [
-            giverId,
-            ...restricted.map((r) => r.receiverId),
-            ...taken.map((t) => t.assignedToId!).filter(Boolean),
-          ],
-        },
-      },
-    });
+    const { people, restrictions, assignments } = await loadListMatchingState(giver.listId, tx);
+    const adjacency = buildAdjacency(people, restrictions);
 
-    if (candidates.length === 0) {
+    if (!canCompleteAssignments(people, adjacency, new Map())) {
       throw new Error(
-        'Nu mai există persoane disponibile pentru tine (restricții sau deja alocate). Contactează administratorul.',
+        'Lista are restricții care fac imposibilă o extracție validă pentru toți. Contactează administratorul.',
       );
     }
 
-    const receiver = candidates[Math.floor(Math.random() * candidates.length)];
+    if (!canCompleteAssignments(people, adjacency, assignments)) {
+      throw new Error(
+        'Extracțiile actuale au ajuns într-un impas. Administratorul trebuie să reseteze unele extracții.',
+      );
+    }
+
+    const safeIds = safeReceiverIdsForGiver(giver.id, people, restrictions, assignments);
+    if (safeIds.length === 0) {
+      throw new Error(
+        'Nu mai există persoane disponibile pentru tine fără a bloca pe altcineva. Contactează administratorul.',
+      );
+    }
+
+    const safeId = safeIds[Math.floor(Math.random() * safeIds.length)];
+    const receiver = people.find((person) => person.id === safeId);
+    if (!receiver) {
+      throw new Error('Nu s-a putut alege o persoană. Încearcă din nou.');
+    }
 
     await tx.participant.update({
       where: { id: giverId },

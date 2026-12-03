@@ -8,7 +8,7 @@ async function memberPayload(privateKey: string) {
     where: { privateKey: privateKey.toUpperCase().trim() },
     include: {
       assignedTo: { select: { name: true } },
-      list: { select: { id: true, name: true } },
+      list: { select: { id: true, name: true, eventDate: true, budgetLei: true } },
     },
   });
 
@@ -42,6 +42,10 @@ async function memberPayload(privateKey: string) {
     list: {
       id: participant.list.id,
       name: participant.list.name,
+      eventDate: participant.list.eventDate
+        ? participant.list.eventDate.toISOString().slice(0, 10)
+        : null,
+      budgetLei: participant.list.budgetLei,
     },
     participants,
     restrictions: restrictions.map((r) => ({

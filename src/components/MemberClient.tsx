@@ -12,7 +12,12 @@ type SessionData = {
     hasDrawn: boolean;
     assignedTo: string | null;
   };
-  list: { id: string; name: string };
+  list: {
+    id: string;
+    name: string;
+    eventDate: string | null;
+    budgetLei: number | null;
+  };
   participants: { id: string; name: string }[];
   restrictions: { id: string; giver: string; receiver: string }[];
 };
@@ -120,7 +125,22 @@ export default function MemberClient() {
           </span>
           <div className="member-title">
             <h1>Salut, {me.name}!</h1>
-            <span className="member-chip">Listă: {list.name}</span>
+            <div className="member-meta">
+              <span className="member-chip">Listă: {list.name}</span>
+              {list.eventDate && (
+                <span className="member-chip">
+                  Data:{' '}
+                  {new Date(`${list.eventDate}T00:00:00`).toLocaleDateString('ro-RO', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </span>
+              )}
+              {list.budgetLei != null && (
+                <span className="member-chip">Buget: {list.budgetLei} lei</span>
+              )}
+            </div>
           </div>
           <button
             type="button"

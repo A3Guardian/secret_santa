@@ -14,11 +14,14 @@ import {
   renameList,
   resetAllDraws,
   resetDraw,
+  validateListDraw,
 } from '@/app/actions/admin';
 import SnowCap from '@/components/SnowCap';
 type SantaListSummary = {
   id: string;
   name: string;
+  eventDate: string | null;
+  budgetLei: number | null;
   participantCount: number;
 };
 
@@ -59,11 +62,20 @@ export default function AdminClient({
   const [message, setMessage] = useState('');
   const [editingName, setEditingName] = useState(false);
   const [listNameDraft, setListNameDraft] = useState('');
+  const [listEventDateDraft, setListEventDateDraft] = useState('');
+  const [listBudgetDraft, setListBudgetDraft] = useState('');
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const revealTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
 
   const activeList = lists.find((l) => l.id === activeListId) ?? null;
+
+  function scrollToFeedback() {
+    window.setTimeout(() => {
+      feedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  }
 
   useEffect(() => {
     return () => {
@@ -246,6 +258,8 @@ export default function AdminClient({
                     const formData = new FormData();
                     formData.set('id', activeList.id);
                     formData.set('name', listNameDraft);
+                    formData.set('eventDate', listEventDateDraft);
+                    formData.set('budgetLei', listBudgetDraft);
                     startTransition(async () => {
                       const result = await renameList(formData);
                       if (!result.ok) {
@@ -258,28 +272,71 @@ export default function AdminClient({
                     });
                   }}
                 >
-                  <input
-                    value={listNameDraft}
-                    onChange={(e) => setListNameDraft(e.target.value)}
-                    required
-                    autoFocus
-                  />
-                  <button type="submit" disabled={pending}>
-                    Salvează
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => setEditingName(false)}
-                  >
-                    Anulează
-                  </button>
+                  <label>
+                    Nume listă
+                    <input
+                      value={listNameDraft}
+                      onChange={(e) => setListNameDraft(e.target.value)}
+                      required
+                      autoFocus
+                    />
+                  </label>
+                  <div className="admin-rename-meta">
+                    <label>
+                      Data evenimentului
+                      <input
+                        type="date"
+                        value={listEventDateDraft}
+                        onChange={(e) => setListEventDateDraft(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Buget (lei)
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        inputMode="numeric"
+                        placeholder="ex: 100"
+                        value={listBudgetDraft}
+                        onChange={(e) => setListBudgetDraft(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <div className="admin-rename-actions">
+                    <button type="submit" disabled={pending}>
+                      Salvează
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setEditingName(false)}
+                    >
+                      Anulează
+                    </button>
+                  </div>
                 </form>
               ) : (
                 <div className="admin-title-row">
                   <div>
                     <p className="admin-eyebrow">Listă activă</p>
                     <h1>{activeList.name}</h1>
+                    <div className="admin-list-meta">
+                      <span>
+                        Data:{' '}
+                        {activeList.eventDate
+                          ? new Date(`${activeList.eventDate}T00:00:00`).toLocaleDateString('ro-RO', {
+                              day: 'numeric',
+                              month: 'long',
+                              year: 'numeric',
+                            })
+                          : 'nesetată'}
+                      </span>
+                      <span>
+                        Buget:{' '}
+                        {activeList.budgetLei != null ? `${activeList.budgetLei} lei` : 'nesetat'}
+                      </span>
+                    </div>
                   </div>
                   <div className="admin-title-actions">
                     <button
@@ -287,10 +344,14 @@ export default function AdminClient({
                       className="secondary"
                       onClick={() => {
                         setListNameDraft(activeList.name);
+                        setListEventDateDraft(activeList.eventDate ?? '');
+                        setListBudgetDraft(
+                          activeList.budgetLei != null ? String(activeList.budgetLei) : '',
+                        );
                         setEditingName(true);
                       }}
                     >
-                      Redenumește
+                      Editează
                     </button>
                     <button
                       type="button"
@@ -322,8 +383,10 @@ export default function AdminClient({
               )}
             </header>
 
-            {error && <p className="error">{error}</p>}
-            {message && <p className="success">{message}</p>}
+            <div ref={feedbackRef} className="admin-feedback" tabIndex={-1}>
+              {error && <p className="error">{error}</p>}
+              {message && <p className="success">{message}</p>}
+            </div>
 
             <div className="admin-panels">
               <section className="admin-card">
@@ -455,24 +518,50 @@ export default function AdminClient({
                   </table>
                 </div>
 
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => {
-                    if (!confirm('Resetezi TOATE extracțiile din această listă?')) return;
-                    startTransition(async () => {
-                      const result = await resetAllDraws(activeList.id);
-                      if (!result.ok) {
-                        setError(result.message);
-                        return;
-                      }
-                      setMessage(result.message);
-                      await refresh(activeList.id);
-                    });
-                  }}
-                >
-                  Resetează extracțiile din listă
-                </button>
+                <div className="admin-list-actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      setError('');
+                      setMessage('');
+                      startTransition(async () => {
+                        const result = await validateListDraw(activeList.id);
+                        if (!result.ok) {
+                          setError(result.message);
+                          scrollToFeedback();
+                          return;
+                        }
+                        if (result.valid) {
+                          setMessage(result.message);
+                        } else {
+                          setError(result.message);
+                        }
+                        scrollToFeedback();
+                      });
+                    }}
+                  >
+                    Verifică extracția
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      if (!confirm('Resetezi TOATE extracțiile din această listă?')) return;
+                      startTransition(async () => {
+                        const result = await resetAllDraws(activeList.id);
+                        if (!result.ok) {
+                          setError(result.message);
+                          return;
+                        }
+                        setMessage(result.message);
+                        await refresh(activeList.id);
+                      });
+                    }}
+                  >
+                    Resetează extracțiile din listă
+                  </button>
+                </div>
               </section>
 
               <section className="admin-card">

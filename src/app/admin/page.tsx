@@ -59,6 +59,8 @@ async function AdminContent() {
       initialLists={lists.map((l) => ({
         id: l.id,
         name: l.name,
+        eventDate: l.eventDate ? l.eventDate.toISOString().slice(0, 10) : null,
+        budgetLei: l.budgetLei,
         participantCount: l._count.participants,
       }))}
       initialActiveListId={activeList.id}

@@ -9,6 +9,8 @@ import {
   verifyAdminCredentials,
 } from '@/lib/auth';
 import { generatePrivateKey } from '@/lib/keys';
+import { validateListFeasibility } from '@/lib/draw';
+import { hasCompleteSolution } from '@/lib/matching';
 import { prisma } from '@/lib/prisma';
 
 export async function adminLogin(formData: FormData) {
@@ -33,6 +35,31 @@ export async function getAdminMe() {
   return getAdminSession();
 }
 
+function parseListMeta(formData: FormData) {
+  const eventDateRaw = String(formData.get('eventDate') || '').trim();
+  const budgetRaw = String(formData.get('budgetLei') || '').trim();
+
+  let eventDate: Date | null = null;
+  if (eventDateRaw) {
+    const parsed = new Date(`${eventDateRaw}T00:00:00.000Z`);
+    if (Number.isNaN(parsed.getTime())) {
+      return { ok: false as const, message: 'Data evenimentului este invalidă.' };
+    }
+    eventDate = parsed;
+  }
+
+  let budgetLei: number | null = null;
+  if (budgetRaw) {
+    const value = Number(budgetRaw);
+    if (!Number.isInteger(value) || value < 0) {
+      return { ok: false as const, message: 'Bugetul trebuie să fie un număr întreg ≥ 0.' };
+    }
+    budgetLei = value;
+  }
+
+  return { ok: true as const, eventDate, budgetLei };
+}
+
 export async function createList(formData: FormData) {
   await requireAdmin();
   const name = String(formData.get('name') || '').trim();
@@ -40,7 +67,18 @@ export async function createList(formData: FormData) {
     return { ok: false as const, message: 'Numele listei este obligatoriu.' };
   }
 
-  const list = await prisma.santaList.create({ data: { name } });
+  const meta = parseListMeta(formData);
+  if (!meta.ok) {
+    return meta;
+  }
+
+  const list = await prisma.santaList.create({
+    data: {
+      name,
+      eventDate: meta.eventDate,
+      budgetLei: meta.budgetLei,
+    },
+  });
   revalidatePath('/admin');
   return { ok: true as const, message: 'Listă creată.', listId: list.id };
 }
@@ -53,9 +91,21 @@ export async function renameList(formData: FormData) {
     return { ok: false as const, message: 'Numele listei este obligatoriu.' };
   }
 
-  await prisma.santaList.update({ where: { id }, data: { name } });
+  const meta = parseListMeta(formData);
+  if (!meta.ok) {
+    return meta;
+  }
+
+  await prisma.santaList.update({
+    where: { id },
+    data: {
+      name,
+      eventDate: meta.eventDate,
+      budgetLei: meta.budgetLei,
+    },
+  });
   revalidatePath('/admin');
-  return { ok: true as const, message: 'Listă redenumită.' };
+  return { ok: true as const, message: 'Listă actualizată.' };
 }
 
 export async function deleteList(id: string) {
@@ -227,6 +277,35 @@ export async function addRestriction(formData: FormData) {
     };
   }
 
+  const [participants, currentRestrictions] = await Promise.all([
+    prisma.participant.findMany({
+      where: { listId },
+      select: { id: true, name: true },
+    }),
+    prisma.restriction.findMany({
+      where: { listId },
+      select: { giverId: true, receiverId: true },
+    }),
+  ]);
+
+  const existingKeys = new Set(
+    currentRestrictions.map((r) => `${r.giverId}->${r.receiverId}`),
+  );
+  const proposed = [
+    ...currentRestrictions,
+    ...pairs
+      .filter((p) => !existingKeys.has(`${p.giverId}->${p.receiverId}`))
+      .map((p) => ({ giverId: p.giverId, receiverId: p.receiverId })),
+  ];
+
+  if (!hasCompleteSolution(participants, proposed)) {
+    return {
+      ok: false as const,
+      message:
+        'Nu pot adăuga restricția: ar face imposibilă o extracție validă pentru toți participanții.',
+    };
+  }
+
   await prisma.restriction.createMany({
     data: pairs,
     skipDuplicates: true,
@@ -236,6 +315,21 @@ export async function addRestriction(formData: FormData) {
   return {
     ok: true as const,
     message: reciprocal ? 'Restricție reciprocă adăugată.' : 'Restricție adăugată.',
+  };
+}
+
+export async function validateListDraw(listId: string) {
+  await requireAdmin();
+  if (!listId) {
+    return { ok: false as const, message: 'Selectează o listă.' };
+  }
+
+  const report = await validateListFeasibility(listId);
+  return {
+    ok: true as const,
+    valid: report.ok,
+    message: report.messages.join(' '),
+    report,
   };
 }
 
